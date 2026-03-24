@@ -1,34 +1,41 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { ThemeProvider as MuiThemeProvider, createTheme } from '@mui/material/styles';
+import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import CssBaseline from '@mui/material/CssBaseline';
+import { ThemeProvider as MuiThemeProvider, createTheme } from '@mui/material/styles';
+import Layout from './components/Layout';
 import { AppProvider } from './context/AppContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import Layout from './components/Layout';
-import Dashboard from './pages/Dashboard';
-import Employees from './pages/Employees';
-import Tasks from './pages/Tasks';
-import Attendance from './pages/Attendance';
-import Salary from './pages/Salary';
-import Performance from './pages/Performance';
-import Leaves from './pages/Leaves';
 import AIInsights from './pages/AIInsights';
-import Gallery from './pages/Gallery';
+import Attendance from './pages/Attendance';
+import Dashboard from './pages/Dashboard';
+import DocumentView from './pages/DocumentView';
+import Employees from './pages/Employees';
+import MyDetails from './pages/MyDetails';
+import Performance from './pages/Performance';
+import Salary from './pages/Salary';
+import Tasks from './pages/Tasks';
+import Absent from './pages/Absent';
 
-const ThemeWrapper: React.FC = () => {
+const ThemeWrapper = () => {
     const { mode } = useTheme();
 
     const theme = createTheme({
+        typography: {
+            fontFamily: '"Plus Jakarta Sans", "Segoe UI", sans-serif',
+        },
+        shape: {
+            borderRadius: 18,
+        },
         palette: {
             mode,
             primary: {
-                main: mode === 'dark' ? '#90caf9' : '#667eea',
+                main: '#0f766e',
             },
             secondary: {
-                main: mode === 'dark' ? '#f48fb1' : '#764ba2',
+                main: '#f97316',
             },
             background: {
-                default: mode === 'dark' ? '#121212' : '#f4f6f9',
-                paper: mode === 'dark' ? '#1e1e1e' : '#ffffff',
+                default: mode === 'dark' ? '#08111f' : '#f4efe5',
+                paper: mode === 'dark' ? '#101c2f' : '#fffaf1',
             },
         },
     });
@@ -41,14 +48,15 @@ const ThemeWrapper: React.FC = () => {
                     <Layout>
                         <Routes>
                             <Route path="/" element={<Dashboard />} />
+                            <Route path="/my-details" element={<MyDetails />} />
                             <Route path="/employees" element={<Employees />} />
-                            <Route path="/tasks" element={<Tasks />} />
                             <Route path="/attendance" element={<Attendance />} />
-                            <Route path="/salary" element={<Salary />} />
                             <Route path="/performance" element={<Performance />} />
-                            <Route path="/leaves" element={<Leaves />} />
-                            <Route path="/ai" element={<AIInsights />} />
-                            <Route path="/gallery" element={<Gallery />} />
+                            <Route path="/tasks" element={<Tasks />} />
+                            <Route path="/salary" element={<Salary />} />
+                            <Route path="/absent" element={<Absent />} />
+                            <Route path="/documents" element={<DocumentView />} />
+                            <Route path="/ai-insights" element={<AIInsights />} />
                         </Routes>
                     </Layout>
                 </Router>

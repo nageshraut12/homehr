@@ -1,92 +1,173 @@
-import React from 'react';
-import { Box, Typography, Card, CardContent, Button } from '@mui/material';
+import React, { useMemo } from 'react';
+import { Card, CardContent, Stack, Typography } from '@mui/material';
+import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 
 const AIInsights: React.FC = () => {
-    const { employees, tasks, attendance, leaves } = useApp();
+    const { employees, tasks, attendance, companyMetrics } = useApp();
     const { mode } = useTheme();
+    const isDark = mode === 'dark';
 
-    const generateInsights = () => {
-        const totalEmp = employees.length;
-        const totalTasks = tasks.length;
-        const totalAtt = attendance.reduce((a, b) => a + b.present, 0);
-        const avgScore = totalEmp ? employees.reduce((a, b) => a + b.score, 0) / totalEmp : 0;
+    const summary = useMemo(() => {
+        const avgPerformance = employees.length
+            ? employees.reduce((sum, employee) => sum + employee.score, 0) / employees.length
+            : 0;
+        const pendingWork = tasks.filter((task) => task.status !== 'Completed').length;
+        const absenteeism = attendance.filter((record) => record.date === '2026-03-24' && record.status === 'Absent').length;
+        const lastGrowth = companyMetrics.at(-1)?.growth ?? 0;
+        const nextGrowthPrediction = Number((lastGrowth + avgPerformance / 20 - absenteeism * 1.4).toFixed(1));
 
-        let msg = `
-Total Employees: ${totalEmp}
-Total Tasks: ${totalTasks}
-Total Attendance: ${totalAtt}
-Average Performance Score: ${avgScore.toFixed(1)}
-
-Insights:
-- ${totalEmp < 5 ? "Consider hiring more employees for better team balance." : "Team size looks good."}
-- ${totalTasks > totalEmp ? "Workload seems high; consider redistributing tasks." : "Task distribution is balanced."}
-- Attendance rate: ${totalEmp ? (totalAtt / totalEmp).toFixed(1) : 0} per day on average.
-- ${leaves.length > totalEmp * 0.1 ? "High leave requests; check for issues." : "Leave requests are normal."}
-
-Recommendations:
-- Reward top performers with scores above 80.
-- Schedule team-building activities to improve performance.
-- Monitor attendance trends for potential issues.
-`;
-
-        alert(msg); // For simplicity, use alert; in real app, display in component
-    };
+        return {
+            avgPerformance: avgPerformance.toFixed(1),
+            pendingWork,
+            absenteeism,
+            nextGrowthPrediction,
+            narrative:
+                nextGrowthPrediction > lastGrowth
+                    ? 'AI trend says TECHICHRO is likely to continue growing next month if current execution speed stays steady.'
+                    : 'AI trend says growth may soften unless absenteeism and pending tasks are reduced quickly.',
+        };
+    }, [attendance, companyMetrics, employees, tasks]);
 
     return (
-        <Box sx={{
-            px: 2,
-            minHeight: '100vh',
-            background: mode === 'dark'
-                ? 'linear-gradient(135deg, #2c3e50 0%, #34495e 100%)'
-                : 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'
-        }}>
-            <Typography variant="h4" gutterBottom sx={{
-                color: mode === 'dark' ? '#ecf0f1' : '#2c3e50',
-                mb: 4,
-                fontWeight: 'bold'
-            }}>
-                AI Insights
-            </Typography>
-            <Card sx={{
-                background: mode === 'dark'
-                    ? 'linear-gradient(135deg, #34495e 0%, #2c3e50 100%)'
-                    : 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)',
-                border: `1px solid ${mode === 'dark' ? '#34495e' : '#e9ecef'}`,
-                boxShadow: mode === 'dark' ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)',
-                '&:hover': {
-                    transform: 'translateY(-5px)',
-                    transition: 'all 0.3s ease'
-                }
-            }}>
-                <CardContent>
-                    <Typography variant="h6" sx={{
-                        color: mode === 'dark' ? '#ecf0f1' : '#2c3e50',
-                        fontWeight: 'bold',
-                        mb: 2
-                    }}>
-                        Click to Generate AI-Powered Insights
+        <Stack spacing={3}>
+            <Card sx={cardStyles(isDark)}>
+                <CardContent sx={{ p: 4 }}>
+                    <Typography variant="h4" sx={{ fontWeight: 800, color: isDark ? '#f8fafc' : '#172033' }}>
+                        AI insights and prediction
                     </Typography>
-                    <Button
-                        variant="contained"
-                        onClick={generateInsights}
-                        sx={{
-                            background: 'linear-gradient(45deg, #3498db 30%, #2980b9 90%)',
-                            color: 'white',
-                            '&:hover': {
-                                background: 'linear-gradient(45deg, #2980b9 30%, #3498db 90%)',
-                                transform: 'scale(1.05)',
-                                transition: 'all 0.3s ease'
-                            }
-                        }}
-                    >
-                        Generate Insights
-                    </Button>
+                    <Typography sx={{ color: isDark ? '#94a3b8' : '#5f6472', mt: 1 }}>
+                        Predictive dashboard summary for company growth, team pressure, and workforce stability.
+                    </Typography>
                 </CardContent>
             </Card>
-        </Box>
+
+            <BoxGrid>
+                <InsightCard title="Predicted next growth" value={`${summary.nextGrowthPrediction}%`} helper="Based on company growth, performance, tasks, and absenteeism." isDark={isDark} />
+                <InsightCard title="Average performance" value={`${summary.avgPerformance}%`} helper="Overall employee performance trend." isDark={isDark} />
+                <InsightCard title="Pending and running tasks" value={`${summary.pendingWork}`} helper="Operational load still in motion." isDark={isDark} />
+                <InsightCard title="Absence risk today" value={`${summary.absenteeism}`} helper="Higher absence lowers short-term execution confidence." isDark={isDark} />
+            </BoxGrid>
+
+            <BoxGrid columns="1fr 1fr">
+                <Card sx={cardStyles(isDark)}>
+                    <CardContent sx={{ p: 4 }}>
+                        <Typography variant="h6" sx={headingStyles(isDark)}>
+                            Growth prediction curve
+                        </Typography>
+                        <ResponsiveContainer width="100%" height={300}>
+                            <LineChart
+                                data={[
+                                    ...companyMetrics,
+                                    {
+                                        month: 'Apr*',
+                                        revenue: (companyMetrics.at(-1)?.revenue ?? 0) + 1.1,
+                                        profit: (companyMetrics.at(-1)?.profit ?? 0) + 0.7,
+                                        loss: Math.max(0.3, (companyMetrics.at(-1)?.loss ?? 0) - 0.1),
+                                        growth: summary.nextGrowthPrediction,
+                                    },
+                                ]}
+                            >
+                                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#23314a' : '#d8d6cf'} />
+                                <XAxis dataKey="month" stroke={isDark ? '#cbd5e1' : '#475569'} />
+                                <YAxis stroke={isDark ? '#cbd5e1' : '#475569'} />
+                                <Tooltip />
+                                <Line type="monotone" dataKey="growth" stroke="#0f766e" strokeWidth={3} />
+                                <Line type="monotone" dataKey="loss" stroke="#ef4444" strokeWidth={3} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </CardContent>
+                </Card>
+
+                <Card sx={cardStyles(isDark)}>
+                    <CardContent sx={{ p: 4 }}>
+                        <Typography variant="h6" sx={headingStyles(isDark)}>
+                            Revenue confidence area
+                        </Typography>
+                        <ResponsiveContainer width="100%" height={300}>
+                            <AreaChart data={companyMetrics}>
+                                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#23314a' : '#d8d6cf'} />
+                                <XAxis dataKey="month" stroke={isDark ? '#cbd5e1' : '#475569'} />
+                                <YAxis stroke={isDark ? '#cbd5e1' : '#475569'} />
+                                <Tooltip />
+                                <Area type="monotone" dataKey="revenue" stroke="#2563eb" fill="#2563eb33" />
+                                <Area type="monotone" dataKey="profit" stroke="#f97316" fill="#f9731633" />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    </CardContent>
+                </Card>
+            </BoxGrid>
+
+            <Card sx={cardStyles(isDark)}>
+                <CardContent sx={{ p: 4 }}>
+                    <Typography variant="h6" sx={headingStyles(isDark)}>
+                        AI summary
+                    </Typography>
+                    <Typography sx={{ color: isDark ? '#cbd5e1' : '#475569', fontSize: 16, lineHeight: 1.8 }}>
+                        {summary.narrative} Employee performance is currently averaging {summary.avgPerformance}% while {summary.pendingWork} tasks still need delivery attention. If attendance stability improves and more running work moves to completed status, the model indicates that TECHICHRO can push revenue momentum further in the next cycle.
+                    </Typography>
+                </CardContent>
+            </Card>
+        </Stack>
     );
 };
+
+const BoxGrid = ({
+    children,
+    columns,
+}: {
+    children: React.ReactNode;
+    columns?: string;
+}) => (
+    <Stack
+        direction="row"
+        flexWrap="wrap"
+        sx={{
+            display: 'grid',
+            gridTemplateColumns: columns ?? 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: 2,
+            '@media (max-width: 1100px)': { gridTemplateColumns: '1fr' },
+        }}
+    >
+        {children}
+    </Stack>
+);
+
+const InsightCard = ({
+    title,
+    value,
+    helper,
+    isDark,
+}: {
+    title: string;
+    value: string;
+    helper: string;
+    isDark: boolean;
+}) => (
+    <Card sx={cardStyles(isDark)}>
+        <CardContent sx={{ p: 3 }}>
+            <Typography variant="body2" sx={{ color: isDark ? '#94a3b8' : '#5f6472' }}>
+                {title}
+            </Typography>
+            <Typography variant="h3" sx={{ fontWeight: 800, color: isDark ? '#f8fafc' : '#172033', my: 1 }}>
+                {value}
+            </Typography>
+            <Typography sx={{ color: isDark ? '#cbd5e1' : '#475569' }}>{helper}</Typography>
+        </CardContent>
+    </Card>
+);
+
+const cardStyles = (isDark: boolean) => ({
+    background: isDark ? 'rgba(16, 28, 47, 0.92)' : 'rgba(255, 250, 241, 0.94)',
+    border: '1px solid',
+    borderColor: isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)',
+});
+
+const headingStyles = (isDark: boolean) => ({
+    fontWeight: 800,
+    color: isDark ? '#f8fafc' : '#172033',
+    mb: 2,
+});
 
 export default AIInsights;

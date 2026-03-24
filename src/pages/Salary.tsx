@@ -1,96 +1,115 @@
 import React from 'react';
-import { Box, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Switch, FormControlLabel } from '@mui/material';
+import { Box, Button, Card, CardContent, Stack, Switch, Typography } from '@mui/material';
+import { Download } from '@mui/icons-material';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 
-const Salary: React.FC = () => {
-    const { employees, salaries, updateSalary } = useApp();
-    const { mode } = useTheme();
-    const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+const currentMonth = '2026-03';
 
-    const handleToggle = (employeeId: string, amount: number, paid: boolean) => {
-        updateSalary({ employeeId, month: currentMonth, paid: !paid, amount });
+const Salary: React.FC = () => {
+    const { employees, attendance, salaries, toggleSalaryPaid } = useApp();
+    const { mode } = useTheme();
+    const isDark = mode === 'dark';
+
+    const workingDays = 30;
+
+    const payrollRows = employees.map((employee) => {
+        const records = attendance.filter(
+            (record) => record.employeeId === employee.id && record.date.startsWith(currentMonth),
+        );
+        const presentDays = records.filter((record) => record.status === 'Present').length;
+        const absentDays = records.filter((record) => record.status === 'Absent').length;
+        const leaveDays = records.filter((record) => record.status === 'Leave').length;
+        const perDay = employee.salary / workingDays;
+        const amount = Math.max(0, employee.salary - absentDays * perDay - leaveDays * (perDay * 0.4));
+        const record = salaries.find((salary) => salary.employeeId === employee.id && salary.month === currentMonth);
+
+        return {
+            ...employee,
+            presentDays,
+            absentDays,
+            leaveDays,
+            amount: Math.round(amount),
+            paid: record?.paid ?? false,
+        };
+    });
+
+    const handleDownload = (name: string, amount: number, presentDays: number, absentDays: number, leaveDays: number) => {
+        const content = [
+            `TECHICHRO Salary Receipt`,
+            `Month: ${currentMonth}`,
+            `Employee: ${name}`,
+            `Net Salary: Rs ${amount}`,
+            `Present Days: ${presentDays}`,
+            `Absent Days: ${absentDays}`,
+            `Leave Days: ${leaveDays}`,
+        ].join('\n');
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${name.replace(/\s+/g, '-')}-${currentMonth}-salary-receipt.txt`;
+        link.click();
+        URL.revokeObjectURL(link.href);
     };
 
     return (
-        <Box sx={{
-            px: 2,
-            minHeight: '100vh',
-            background: mode === 'dark'
-                ? 'linear-gradient(135deg, #2c3e50 0%, #34495e 100%)'
-                : 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'
-        }}>
-            <Typography variant="h4" gutterBottom sx={{
-                color: mode === 'dark' ? '#ecf0f1' : '#2c3e50',
-                mb: 4,
-                fontWeight: 'bold'
-            }}>
-                Salary Management - {currentMonth}
-            </Typography>
-            <TableContainer component={Paper} sx={{
-                background: mode === 'dark'
-                    ? 'linear-gradient(135deg, #34495e 0%, #2c3e50 100%)'
-                    : 'linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%)',
-                border: `1px solid ${mode === 'dark' ? '#34495e' : '#e9ecef'}`,
-                boxShadow: mode === 'dark' ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)'
-            }}>
-                <Table>
-                    <TableHead sx={{
-                        background: mode === 'dark'
-                            ? 'linear-gradient(45deg, #3498db 30%, #2980b9 90%)'
-                            : 'linear-gradient(45deg, #3498db 30%, #5dade2 90%)'
-                    }}>
-                        <TableRow>
-                            <TableCell sx={{ color: 'white', fontWeight: 'bold' }}>Employee</TableCell>
-                            <TableCell sx={{ color: 'white', fontWeight: 'bold' }}>Salary</TableCell>
-                            <TableCell sx={{ color: 'white', fontWeight: 'bold' }}>Status</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {employees.map((emp) => {
-                            const record = salaries.find(s => s.employeeId === emp.id && s.month === currentMonth);
-                            const paid = record?.paid || false;
-                            return (
-                                <TableRow key={emp.id} sx={{
-                                    '&:hover': {
-                                        background: mode === 'dark' ? 'rgba(52, 73, 94, 0.3)' : 'rgba(52, 152, 219, 0.1)',
-                                        transition: 'background 0.3s ease'
-                                    }
-                                }}>
-                                    <TableCell sx={{ color: mode === 'dark' ? '#ecf0f1' : '#2c3e50' }}>{emp.name}</TableCell>
-                                    <TableCell sx={{ color: mode === 'dark' ? '#ecf0f1' : '#2c3e50' }}>${emp.salary}</TableCell>
-                                    <TableCell>
-                                        <FormControlLabel
-                                            control={
-                                                <Switch
-                                                    checked={paid}
-                                                    onChange={() => handleToggle(emp.id, emp.salary, paid)}
-                                                    sx={{
-                                                        '& .MuiSwitch-switchBase.Mui-checked': {
-                                                            color: '#27ae60',
-                                                            '&:hover': { backgroundColor: 'rgba(39, 174, 96, 0.1)' }
-                                                        },
-                                                        '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                                                            backgroundColor: '#27ae60'
-                                                        }
-                                                    }}
-                                                />
-                                            }
-                                            label={
-                                                <Typography sx={{ color: mode === 'dark' ? '#ecf0f1' : '#2c3e50' }}>
-                                                    {paid ? 'Paid' : 'Pending'}
-                                                </Typography>
-                                            }
-                                        />
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-            </TableContainer>
-        </Box>
+        <Stack spacing={3}>
+            <Card sx={cardStyles(isDark)}>
+                <CardContent sx={{ p: 4 }}>
+                    <Typography variant="h4" sx={{ fontWeight: 800, color: isDark ? '#f8fafc' : '#172033' }}>
+                        Salary automation
+                    </Typography>
+                    <Typography sx={{ color: isDark ? '#94a3b8' : '#5f6472', mt: 1 }}>
+                        Salary is calculated automatically from present, absent, and leave days for {currentMonth}.
+                    </Typography>
+                </CardContent>
+            </Card>
+
+            <Stack spacing={2}>
+                {payrollRows.map((row) => (
+                    <Card key={row.id} sx={cardStyles(isDark)}>
+                        <CardContent>
+                            <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
+                                <Box>
+                                    <Typography variant="h6" sx={{ fontWeight: 800, color: isDark ? '#f8fafc' : '#172033' }}>
+                                        {row.name}
+                                    </Typography>
+                                    <Typography sx={{ color: isDark ? '#94a3b8' : '#5f6472' }}>
+                                        Base salary Rs {row.salary.toLocaleString()} • Net salary Rs {row.amount.toLocaleString()}
+                                    </Typography>
+                                    <Typography sx={{ color: isDark ? '#cbd5e1' : '#475569', mt: 1 }}>
+                                        Present {row.presentDays} • Absent {row.absentDays} • Leave {row.leaveDays}
+                                    </Typography>
+                                </Box>
+
+                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+                                    <Stack direction="row" spacing={1} alignItems="center">
+                                        <Switch checked={row.paid} onChange={() => toggleSalaryPaid(row.id, currentMonth)} />
+                                        <Typography sx={{ color: isDark ? '#f8fafc' : '#172033' }}>
+                                            {row.paid ? 'Paid' : 'Pending'}
+                                        </Typography>
+                                    </Stack>
+                                    <Button
+                                        variant="contained"
+                                        startIcon={<Download />}
+                                        onClick={() => handleDownload(row.name, row.amount, row.presentDays, row.absentDays, row.leaveDays)}
+                                    >
+                                        Download Receipt
+                                    </Button>
+                                </Stack>
+                            </Stack>
+                        </CardContent>
+                    </Card>
+                ))}
+            </Stack>
+        </Stack>
     );
 };
+
+const cardStyles = (isDark: boolean) => ({
+    background: isDark ? 'rgba(16, 28, 47, 0.92)' : 'rgba(255, 250, 241, 0.94)',
+    border: '1px solid',
+    borderColor: isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)',
+});
 
 export default Salary;
